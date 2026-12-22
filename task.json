@@ -1,0 +1,6 @@
+{
+  "name": "im-home",
+  "command": ["python", "device-monitor.py"],
+  "interval_seconds": 300,
+  "timeout_seconds": 120
+}

@@ -1,0 +1,7 @@
+.device-monitor-token
+.device-monitor-token.tmp
+.device-monitor-state.json
+.device-monitor-state.json.tmp
+.env
+__pycache__/
+iliadbox.txt
