@@ -47,6 +47,12 @@ class DashboardStatusTests(unittest.TestCase):
                 encoding="utf-8",
             )
             saved_state = root / ".device-monitor-state.json"
+            saved_state.write_text(
+                json.dumps(
+                    {"devices": {"phone": {"mac": "aa:bb", "online": False}}}
+                ),
+                encoding="utf-8",
+            )
             devices = [
                 {
                     "l2ident": {"id": "aa:bb"},
@@ -90,10 +96,15 @@ class DashboardStatusTests(unittest.TestCase):
                 patch.object(monitor, "request", return_value=devices),
                 patch.object(monitor, "send_notification"),
                 patch.object(monitor, "urlopen", side_effect=capture),
+                patch("builtins.print") as print_mock,
                 patch.dict(monitor.os.environ, environment, clear=False),
             ):
                 monitor.poll()
 
+            print_mock.assert_called_with(
+                "Checked 3 tracked device(s); status changes: Phone ONLINE",
+                flush=True,
+            )
             self.assertEqual(len(requests), 2)
             self.assertTrue(all(timeout == monitor.DASHBOARD_TIMEOUT for _, timeout in requests))
             parsed = [

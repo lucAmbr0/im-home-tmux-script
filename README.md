@@ -43,7 +43,8 @@ later online/offline changes send ntfy notifications. Router and notification
 and dashboard-report errors are logged and retried on the next run. Dashboard
 reports are sent on each successful router check for rows enabled with `true`.
 A configured device not found in the Freebox device list is reported as
-offline.
+offline. The run log includes each online/offline transition and ends with a
+summary listing changed devices (or `none` when there were no changes).
 
 Update this add-on independently over SSH:
 

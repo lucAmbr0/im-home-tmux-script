@@ -272,7 +272,18 @@ def poll():
 
     save_json(STATE_FILE, {"devices": updated})
     report_dashboard(dashboard_statuses)
-    print(f"Checked {len(updated)} tracked device(s)", flush=True)
+    if changes:
+        change_summary = ", ".join(
+            f"{label} {'ONLINE' if online else 'OFFLINE'}"
+            for _, label, online in changes
+        )
+    else:
+        change_summary = "none"
+    print(
+        f"Checked {len(updated)} tracked device(s); "
+        f"status changes: {change_summary}",
+        flush=True,
+    )
 
 
 def main():
