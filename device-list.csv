@@ -1,1 +1,1 @@
-# Add one Freebox device name and notification label per line: device-name;label
+# Columns: Freebox device name;dashboard label;report to manager (true/false, default false)

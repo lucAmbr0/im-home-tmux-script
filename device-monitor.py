@@ -9,7 +9,7 @@ import ssl
 import sys
 import time
 from urllib.error import HTTPError, URLError
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 from urllib.request import Request, urlopen
 
 
@@ -19,6 +19,9 @@ STATE_FILE = ROOT / ".device-monitor-state.json"
 DEVICE_FILE = ROOT / "device-list.csv"
 SSL_CONTEXT = ssl._create_unverified_context()
 TIMEOUT = 10
+DASHBOARD_TIMEOUT = 3
+MAX_DASHBOARD_REPORTS = 32
+MAX_DASHBOARD_KEY_LENGTH = 64
 
 
 def request(host, port, path, method="GET", body=None, session_token=None):
@@ -108,13 +111,71 @@ def open_session(host, port, app_token):
 
 def load_devices():
     devices = []
+    report_labels = set()
     with DEVICE_FILE.open(newline="", encoding="utf-8") as file:
         for row in csv.reader(file, delimiter=";"):
-            if len(row) >= 2 and row[0].strip() and row[1].strip():
-                devices.append((row[0].strip(), row[1].strip()))
+            if not row or not any(value.strip() for value in row):
+                continue
+            if row[0].lstrip().startswith("#"):
+                continue
+            if len(row) > 3:
+                raise RuntimeError(f"{DEVICE_FILE}: unexpected extra column")
+            device_name = row[0].strip()
+            label = row[1].strip() if len(row) > 1 else ""
+            if not device_name or not label:
+                raise RuntimeError(f"{DEVICE_FILE}: each device needs a name and label")
+            report_flag = row[2].strip().casefold() if len(row) > 2 else ""
+            if report_flag not in ("", "true", "false"):
+                raise RuntimeError(
+                    f"{DEVICE_FILE}: dashboard flag must be true or false"
+                )
+            report_status = report_flag == "true"
+            if report_status:
+                if len(label) > MAX_DASHBOARD_KEY_LENGTH:
+                    raise RuntimeError(
+                        f"{DEVICE_FILE}: dashboard labels must be at most "
+                        f"{MAX_DASHBOARD_KEY_LENGTH} characters"
+                    )
+                if label in report_labels:
+                    raise RuntimeError(f"{DEVICE_FILE}: duplicate dashboard label {label!r}")
+                report_labels.add(label)
+            devices.append((device_name, label, report_status))
     if not devices:
         raise RuntimeError(f"No devices configured in {DEVICE_FILE}")
+    if len(report_labels) > MAX_DASHBOARD_REPORTS:
+        raise RuntimeError(
+            f"{DEVICE_FILE}: at most {MAX_DASHBOARD_REPORTS} devices can report "
+            "to the dashboard"
+        )
     return devices
+
+
+def report_dashboard(statuses):
+    if not statuses:
+        return
+    dashboard_url = os.environ.get("MANAGER_DASHBOARD_URL", "").rstrip("/")
+    parsed_url = urlsplit(dashboard_url)
+    if parsed_url.scheme not in ("http", "https") or not parsed_url.netloc:
+        raise RuntimeError(
+            "Set MANAGER_DASHBOARD_URL in the task's .env file to report device status"
+        )
+
+    endpoint = f"{dashboard_url}/api/report/{quote(ROOT.name, safe='')}"
+    for label, online in statuses:
+        body = json.dumps(
+            {"key": label, "value": "online" if online else "offline"}
+        ).encode()
+        req = Request(
+            endpoint,
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urlopen(req, timeout=DASHBOARD_TIMEOUT):
+                pass
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError) as error:
+            raise RuntimeError(f"Dashboard status report failed: {error}") from error
 
 
 def send_notification(host, topic, title, message, tags):
@@ -175,10 +236,13 @@ def poll():
 
     changes = []
     updated = {}
-    for device_name, label in load_devices():
+    dashboard_statuses = []
+    for device_name, label, report_status in load_devices():
         previous = state.get(device_name, {})
         current = by_mac.get(previous.get("mac")) if previous.get("mac") else None
         current = current or by_name.get(device_name.casefold())
+        if report_status:
+            dashboard_statuses.append((label, bool(current and current["online"])))
         if current is None:
             if previous.get("mac"):
                 current = {
@@ -207,6 +271,7 @@ def poll():
         )
 
     save_json(STATE_FILE, {"devices": updated})
+    report_dashboard(dashboard_statuses)
     print(f"Checked {len(updated)} tracked device(s)", flush=True)
 
 
