@@ -163,7 +163,11 @@ def report_dashboard(statuses):
     endpoint = f"{dashboard_url}/api/report/{quote(ROOT.name, safe='')}"
     for label, online in statuses:
         body = json.dumps(
-            {"key": label, "value": "online" if online else "offline"}
+            {
+                "key": label,
+                "value": "online" if online else "offline",
+                "color": "green" if online else "red",
+            }
         ).encode()
         req = Request(
             endpoint,

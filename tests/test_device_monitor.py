@@ -116,11 +116,11 @@ class DashboardStatusTests(unittest.TestCase):
                 [
                     (
                         "/api/report/im-home-tmux-script",
-                        {"key": "Phone", "value": "online"},
+                        {"key": "Phone", "value": "online", "color": "green"},
                     ),
                     (
                         "/api/report/im-home-tmux-script",
-                        {"key": "Unknown", "value": "offline"},
+                        {"key": "Unknown", "value": "offline", "color": "red"},
                     ),
                 ],
             )

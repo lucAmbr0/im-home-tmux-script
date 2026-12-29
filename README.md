@@ -1,6 +1,6 @@
-# Freebox device-monitor add-on
+# Freebox device-monitor script
 
-This add-on checks configured clients on a Freebox network and sends ntfy
+This script checks configured clients on a Freebox network and sends ntfy
 notifications when their online status changes. Install the independent
 scheduler from the `tmux-scripts-manager` project, then clone this repository
 into its `scripts` directory:
@@ -11,7 +11,7 @@ git clone <im-home-repository-url> ~/tmux-scripts-manager/scripts/im-home
 ```
 
 In Termux, install Python and Git (`pkg install python git`), then authorize
-the app with the router from the add-on directory:
+the app with the router from the script directory:
 
 ```sh
 cd ~/tmux-scripts-manager/scripts/im-home
@@ -46,7 +46,7 @@ A configured device not found in the Freebox device list is reported as
 offline. The run log includes each online/offline transition and ends with a
 summary listing changed devices (or `none` when there were no changes).
 
-Update this add-on independently over SSH:
+Update this script independently over SSH:
 
 ```sh
 git -C ~/tmux-scripts-manager/scripts/im-home pull
